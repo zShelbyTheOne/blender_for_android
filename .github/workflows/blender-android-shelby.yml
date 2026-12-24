@@ -65,7 +65,13 @@ jobs:
           git lfs pull --exclude="release/datafiles/splash.png"
           git config --unset lfs.url
           git lfs pull --include="release/datafiles/splash.png"
-          git -c submodule.lib/linux_x64.update=checkout submodule update --init --depth 1 lib/linux_x64
+          # No lib/ gitlink exists in this fork (run #2: pathspec did not
+          # match), so clone the precompiled libs repo directly, same branch
+          # .gitmodules names.
+          git clone --depth 1 --branch blender-v5.3-release \
+            https://projects.blender.org/blender/lib-linux_x64.git lib/linux_x64
+          git -C lib/linux_x64 lfs install --local
+          git -C lib/linux_x64 -c credential.helper='!f() { echo username=; echo password=; }; f' lfs pull
 
       - name: Toolchain (GCC 14, Python 3.13, JDK 17, meson, patchelf, git-lfs)
         run: |
