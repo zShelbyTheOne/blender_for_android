@@ -60,7 +60,11 @@ jobs:
           # Public content; empty credentials avoid the unattended hang BUILDING.md warns about.
           git config credential.helper '!f() { echo username=; echo password=; }; f'
           git lfs install --local
-          git lfs pull
+          # release/datafiles/splash.png is a fork-custom LFS object: it lives
+          # in GitHub LFS, not on projects.blender.org (run #1 died with 404).
+          git lfs pull --exclude="release/datafiles/splash.png"
+          git config --unset lfs.url
+          git lfs pull --include="release/datafiles/splash.png"
           git -c submodule.lib/linux_x64.update=checkout submodule update --init --depth 1 lib/linux_x64
 
       - name: Toolchain (GCC 14, Python 3.13, JDK 17, meson, patchelf, git-lfs)
