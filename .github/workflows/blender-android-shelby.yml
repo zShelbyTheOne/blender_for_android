@@ -123,12 +123,32 @@ jobs:
           restore-keys: |
             turnip-deps-
 
-      - name: Build dependencies (~56 libs; skipped where cached)
+      # Lite config links only 43 of the 72 deps (see LITE_DEPS in build.sh);
+      # building the rest wasted over half the cold deps time and run #6 died
+      # on openpgl, a Cycles-only lib lite never uses. Full keeps `all`.
+      - name: Build dependencies (lite 43 libs / full 72; skipped where cached)
         run: |
           mkdir -p "$BUILD_BASE"
-          bash build_files/android/deps/build.sh all
+          if [ "${{ inputs.config }}" = "lite" ]; then
+            bash build_files/android/deps/build.sh lite
+          else
+            bash build_files/android/deps/build.sh all
+          fi
           du -sh "$BUILD_BASE/lib/android_arm64" || true
           df -h /
+
+      # A restored pre-trim cache still holds the 29 cut libs; drop them
+      # before saving so the lite cache shrinks instead of re-saving the
+      # full 72-lib prefix forever (repo cache cap is 10 GB total).
+      - name: Prune non-lite libs from deps prefix before cache save
+        if: always() && inputs.config == 'lite'
+        run: |
+          cd "$BUILD_BASE/lib/android_arm64" || exit 0
+          rm -rf embree openpgl openimagedenoise usd materialx openvdb blosc \
+            alembic llvm ffmpeg ogg vorbis theora opus lame aom x265 vpx \
+            x264 rubberband manifold ceres abseil haru fftw3 gmp draco \
+            python/lib/python3.13/site-packages/numpy
+          du -sh . || true
 
       - name: Save cross-compiled dependencies cache (even on failure)
         if: always() && steps.deps-cache.outputs.cache-hit != 'true'
