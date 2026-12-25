@@ -364,10 +364,13 @@ build_minizipng() {
   local v; v="$(dep_version MINIZIPNG_VERSION)"
   fetch "minizip-ng-$v.tar.gz" "https://github.com/zlib-ng/minizip-ng/archive/$v.tar.gz"
   local src; src="$(extract "minizip-ng-$v.tar.gz" minizipng)"
+  # MZ_PPMD must stay OFF: it defaults ON, splits Ppmd8 into a separate
+  # libppmd.a, and downstream links of libminizip.a (OpenColorIO first)
+  # fail with undefined Ppmd8_* symbols (run #5).
   cmake_install "$src" minizipng \
     -DMZ_FETCH_LIBS=OFF -DMZ_LIBCOMP=OFF -DMZ_PKCRYPT=OFF -DMZ_WZAES=OFF \
     -DMZ_OPENSSL=OFF -DMZ_SIGNING=OFF -DMZ_LZMA=OFF -DMZ_ZSTD=OFF \
-    -DMZ_BZIP2=OFF -DMZ_ICONV=OFF
+    -DMZ_BZIP2=OFF -DMZ_ICONV=OFF -DMZ_PPMD=OFF
 }
 
 build_opencolorio() {
