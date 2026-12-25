@@ -1379,6 +1379,11 @@ build_fftw3() {
 # Open PGL, path guiding for Cycles. Intel's ISA options are all x86; the aarch64 build
 # goes through their NEON path, so the x86 ones are named explicitly to keep the
 # configure step from asking the compiler for AVX it cannot give.
+# tbb_LIBRARY_* are preset because OpenPGL's bundled FindTBB locates the library
+# with find_library(... PATHS ${TBB_ROOT}/lib NO_DEFAULT_PATH), and the NDK
+# toolchain's CMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY re-roots that absolute path
+# under each find root, so it never matches (run #6 died here, dep 72/72).
+# A preset cache variable makes find_library a no-op.
 build_openpgl() {
   local v; v="$(dep_version OPENPGL_VERSION)"
   fetch "openpgl-$v.tar.gz" \
@@ -1395,6 +1400,8 @@ build_openpgl() {
     -DOPENPGL_TBB_ROOT="$LIBDIR/tbb" \
     -DTBB_ROOT="$LIBDIR/tbb" \
     -DTBB_DIR="$LIBDIR/tbb/lib/cmake/TBB" \
+    -Dtbb_LIBRARY_RELEASE="$LIBDIR/tbb/lib/libtbb.so" \
+    -Dtbb_LIBRARY_DEBUG="$LIBDIR/tbb/lib/libtbb.so" \
     -DCMAKE_POSITION_INDEPENDENT_CODE=ON
 }
 
