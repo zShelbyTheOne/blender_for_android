@@ -115,13 +115,13 @@ jobs:
       - name: Build dependencies (~56 libs; skipped where cached)
         run: |
           mkdir -p "$BUILD_BASE"
-          build_files/android/deps/build.sh all
+          bash build_files/android/deps/build.sh all
           du -sh "$BUILD_BASE/lib/android_arm64" || true
           df -h /
 
       - name: Build Turnip driver deps
         if: inputs.turnip
-        run: build_files/android/build_turnip.sh
+        run: bash build_files/android/build_turnip.sh
 
       - name: Build APK (${{ inputs.config }}${{ inputs.turnip && ' + Turnip' || '' }})
         run: |
