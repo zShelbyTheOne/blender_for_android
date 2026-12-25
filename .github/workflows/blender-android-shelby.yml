@@ -179,6 +179,12 @@ jobs:
           # build.py execs build_apk.sh directly; the fork stores it without
           # the exec bit (run #8 died here: Permission denied, exit 126).
           chmod +x build_files/android/build_apk.sh
+          # build_apk.sh unsets ANDROID_HOME/ANDROID_NDK_ROOT (author's Mac
+          # setup), so env.sh falls back to $HOME/android-sdk — which does
+          # not exist on the runner, where the SDK step installed the NDK
+          # under $ANDROID_HOME (run #9 died: toolchain file not found).
+          # Point env.sh's default at the real SDK.
+          ln -sfn "$ANDROID_HOME" "$HOME/android-sdk"
           if [ "${{ inputs.turnip }}" = "true" ]; then
             python3 build_files/android/build.py "${{ inputs.config }}" --turnip --no-archive
           else
