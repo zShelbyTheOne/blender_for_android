@@ -10,6 +10,7 @@
 # Usage:
 #   build_files/android/deps/build.sh <dep> [<dep> ...]
 #   build_files/android/deps/build.sh all
+#   build_files/android/deps/build.sh lite
 #
 # Versions are read from build_files/build_environment/cmake/versions.cmake.
 
@@ -1238,6 +1239,27 @@ ALL_DEPS=(
   manifold ceres thorvg haru fftw3 openpgl
 )
 
+# Lite config subset (43 of 72): android_features_lite.cmake disables Cycles,
+# Embree, FFmpeg, USD, MaterialX, OpenVDB, Alembic, LLVM, Rubberband, NumPy,
+# Manifold, LibMV/Ceres, Haru, FFTW/Ocean and path guiding, and
+# platform_android.cmake only find_package()s those under if(WITH_...), so
+# compiling them is pure waste -- run #6 died on openpgl, a Cycles-only lib
+# the lite build never links. Cut: embree openpgl oidn ispc usd materialx
+# openvdb blosc alembic llvm ffmpeg ogg vorbis theora opus lame aom x265 vpx
+# x264 rubberband numpy manifold ceres abseil haru fftw3 gmp draco.
+# Kept on purpose despite lite disabling them: tbb (OpenImageIO builds with
+# USE_TBB=ON and the platform file sets TBB_LIBRARIES unconditionally),
+# opensubdiv, potrace and thorvg (cheap/safety; revisit after a green run).
+# Same dependency order as ALL_DEPS, minus the cut entries.
+LITE_DEPS=(
+  zlib zstd deflate imath fmt tbb openexr png pugixml jpeg brotli ktx freetype
+  harfbuzz webp tiff openjpeg expat yamlcpp pystring minizipng
+  opencolorio opensubdiv robinmap openimageio
+  potrace sqlite libffi openssl lzma bzip2 python xml2 eigen sse2neon fribidi
+  vulkan_headers meshoptimizer shaderc certifi pip remote_asset_python_deps
+  thorvg
+)
+
 # Manifold, the newer boolean backend. Upstream defaults WITH_MANIFOLD to ON and
 # registers eBooleanModifierSolver_Manifold in the RNA enum with no #ifdef, so the
 # solver is listed in the Boolean modifier whether or not it is compiled in -- which
@@ -1445,19 +1467,25 @@ main() {
   [ $# -gt 0 ] || {
     echo "usage: $0 <dep> [dep...]" >&2
     echo "       $0 all [--force]   build everything in order, skipping what exists" >&2
+    echo "       $0 lite [--force]  build only the lite-config subset, skipping what exists" >&2
     exit 1
   }
 
-  local targets=("$@") force=0
+  local targets=("$@") force=0 set_mode=0
   if [ "${1:-}" = all ]; then
     targets=("${ALL_DEPS[@]}")
+    set_mode=1
+    [ "${2:-}" = --force ] && force=1
+  elif [ "${1:-}" = lite ]; then
+    targets=("${LITE_DEPS[@]}")
+    set_mode=1
     [ "${2:-}" = --force ] && force=1
   fi
 
   local total=${#targets[@]} n=0 built=0 skipped=0
   for t in "${targets[@]}"; do
     n=$((n + 1))
-    if [ "$force" -eq 0 ] && [ "${1:-}" = all ] && dep_is_built "$t"; then
+    if [ "$force" -eq 0 ] && [ "$set_mode" -eq 1 ] && dep_is_built "$t"; then
       echo "[$n/$total] $t: already built, skipping"
       skipped=$((skipped + 1))
       continue
@@ -1468,7 +1496,7 @@ main() {
     built=$((built + 1))
   done
 
-  [ "${1:-}" = all ] && echo "[deps] done: $built built, $skipped already present"
+  [ "$set_mode" -eq 1 ] && echo "[deps] done: $built built, $skipped already present"
   return 0
 }
 
