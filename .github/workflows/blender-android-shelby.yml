@@ -54,6 +54,12 @@ jobs:
           fetch-depth: 1
           lfs: false
 
+      # actions/cache rejects paths containing ../ (run #8: both cache
+      # saves failed with "Invalid pattern", so deps were never cached).
+      # Normalize BUILD_BASE to the same directory without the .. segment.
+      - name: Normalize BUILD_BASE for cache paths
+        run: echo "BUILD_BASE=$(realpath -m "$BUILD_BASE")" >> "$GITHUB_ENV"
+
       - name: LFS content + linux_x64 precompiled libs (host codegen tools)
         run: |
           git config lfs.url https://projects.blender.org/blender/blender.git/info/lfs
@@ -170,6 +176,9 @@ jobs:
 
       - name: Build APK (${{ inputs.config }}${{ inputs.turnip && ' + Turnip' || '' }})
         run: |
+          # build.py execs build_apk.sh directly; the fork stores it without
+          # the exec bit (run #8 died here: Permission denied, exit 126).
+          chmod +x build_files/android/build_apk.sh
           if [ "${{ inputs.turnip }}" = "true" ]; then
             python3 build_files/android/build.py "${{ inputs.config }}" --turnip --no-archive
           else
