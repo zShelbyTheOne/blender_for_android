@@ -100,17 +100,23 @@ jobs:
       # prefix; build.sh skips deps whose install dir already has content.
       # NOTE: repo cache cap is 10 GB total — if the prefix exceeds it, the
       # cache save fails silently and every run rebuilds deps (see README).
-      - name: Cache cross-compiled dependencies
-        uses: actions/cache@v4
+      # Restore/save are split (instead of actions/cache) so the save below
+      # can run with if: always(): the combined action's post-save is skipped
+      # when a step fails, which threw away ~2.5h of compiled deps on run #6
+      # and would make every later failure rebuild all 72 libs from zero.
+      - name: Restore cross-compiled dependencies cache
+        id: deps-cache
+        uses: actions/cache/restore@v4
         with:
           path: ${{ env.BUILD_BASE }}/lib/android_arm64
           key: android-deps-${{ hashFiles('build_files/android/deps/build.sh') }}
           restore-keys: |
             android-deps-
 
-      - name: Cache Turnip dependencies
+      - name: Restore Turnip dependencies cache
+        id: turnip-cache
         if: inputs.turnip
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ${{ env.BUILD_BASE }}/turnip-deps
           key: turnip-deps-${{ hashFiles('build_files/android/build_turnip.sh') }}
@@ -124,9 +130,23 @@ jobs:
           du -sh "$BUILD_BASE/lib/android_arm64" || true
           df -h /
 
+      - name: Save cross-compiled dependencies cache (even on failure)
+        if: always() && steps.deps-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.BUILD_BASE }}/lib/android_arm64
+          key: android-deps-${{ hashFiles('build_files/android/deps/build.sh') }}
+
       - name: Build Turnip driver deps
         if: inputs.turnip
         run: bash build_files/android/build_turnip.sh
+
+      - name: Save Turnip dependencies cache (even on failure)
+        if: always() && inputs.turnip && steps.turnip-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.BUILD_BASE }}/turnip-deps
+          key: turnip-deps-${{ hashFiles('build_files/android/build_turnip.sh') }}
 
       - name: Build APK (${{ inputs.config }}${{ inputs.turnip && ' + Turnip' || '' }})
         run: |
