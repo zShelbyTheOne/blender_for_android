@@ -57,3 +57,12 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Android")
 else()
   set(WITH_KTX OFF CACHE BOOL "" FORCE)
 endif()
+
+# Blender's default aarch64 SIMD flags (macros.cmake) target
+# armv8.2-a+dotprod+fp16+lse for UNIX, and Android counts as UNIX there.
+# That emits LSE atomics (ldadd) which SIGILL on ARMv8.0 phones such as
+# Snapdragon 662 (Cortex-A73/A53). Keep the NDK arm64-v8a baseline
+# (armv8-a, outline atomics) so the APK runs on those devices.
+if(CMAKE_SYSTEM_NAME STREQUAL "Android")
+  set(WITH_COMPILER_SIMD OFF CACHE BOOL "" FORCE)
+endif()
